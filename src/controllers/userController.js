@@ -1,7 +1,7 @@
 const User = require("../models/userSchema");
 const bcrypt = require("bcrypt");
 const { generateJWT, verifyJWT } = require("../utils/generateToken");
-const sendVerificationEmail = require("../utils/sendEmail");
+const {sendVerificationEmail, sendForgotPasswordEmail} = require("../utils/sendEmail");
 
 async function register(req, res) {
   try {
@@ -136,8 +136,96 @@ async function login(req, res) {
   }
 }
 
+async function forgotPassword(req, res) {
+  try {
+    const { email } = req.body;
+
+    const user = await User.findOne({ email });
+    if (!user)
+      return res.status(404).json({
+        success: false,
+        message: "Email not registered",
+      });
+
+    if (!user.isVerified) {
+      return res.status(403).json({
+        success: false,
+        message: "Please verify your email before resetting your password.",
+      });
+    }
+
+    const resetToken = generateJWT({ email: user.email }, "15m");
+
+    await sendForgotPasswordEmail(user.email, resetToken);
+
+    return res.status(200).json({
+      success: true,
+      message: "Password reset link sent to your email",
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
+      error: error.message,
+    });
+  }
+}
+
+
+async function resetPassword(req, res) {
+  try {
+    const { token } = req.params;
+    const { password } = req.body;
+
+    if (!password || password.length < 6)
+      return res.status(400).json({
+        success: false,
+        message: "Password must be at least 6 characters long.",
+      });
+
+    const decoded = verifyJWT(token);
+    if (!decoded)
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or expired token",
+      });
+
+    const user = await User.findOne({ email: decoded.email });
+    if (!user)
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+
+    if (!user.isVerified) {
+      return res.status(403).json({
+        success: false,
+        message: "Email not verified",
+      });
+    }
+
+    user.password = await bcrypt.hash(password, 12);
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Password reset successful",
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
+      error: error.message,
+    });
+  }
+}
+
+
+
 module.exports = {
   register,
   verifyUser,
   login,
+  forgotPassword,
+  resetPassword,
 };
