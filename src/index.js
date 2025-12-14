@@ -22,6 +22,8 @@ app.get("/", (req, res) => {
     <h1>JOB FINDER API</h1>
     <h2>For registration: /api/user/register</h2>
     <h2>For verification: /api/user/verify/:token</h2>
+    <h2>For forgot-password: /api/user/forgot-password/</h2>
+    <h2>For reset-password: /api/user/reset-password/:token</h2>
     <h2>For login: /api/user/login</h2>
     <h2>For jobs: /api/job</h2>
     <h2>For category: /api/category</h2>
